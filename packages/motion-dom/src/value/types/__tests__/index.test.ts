@@ -3,6 +3,7 @@ import { hex } from "../color/hex"
 import { hsla } from "../color/hsla"
 import { rgba, rgbUnit } from "../color/rgba"
 import { complex } from "../complex"
+import { analyseComplexValue } from "../complex"
 import { filter } from "../complex/filter"
 import { mask } from "../complex/mask"
 import { alpha } from "../numbers"
@@ -172,6 +173,33 @@ describe("complex value type", () => {
         expect(
             complex.getAnimatableNone("calc(20% + 200px * 2)")
         ).toBe("calc(0% + 0px * 0)")
+    })
+
+    it("does not tokenise digits embedded in CSS identifiers", () => {
+        const M3D = "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)"
+
+        // The "3" in matrix3d is part of the function name, not a number,
+        // so it must not be extracted as a value.
+        expect(complex.parse(M3D)).toEqual([
+            1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+        ])
+        expect(analyseComplexValue(M3D).split[0]).toBe("matrix3d(")
+
+        // Round-trips without corrupting the identifier.
+        expect(complex.createTransformer(M3D)(complex.parse(M3D))).toBe(M3D)
+
+        // Animatable "none" keeps the function name intact (matrix3d, not matrix0d).
+        expect(complex.getAnimatableNone(M3D)).toBe(
+            "matrix3d(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)"
+        )
+
+        // Other 3d transform functions are affected by the same bug family.
+        expect(complex.parse("translate3d(10px, 20px, 0)")).toEqual([10, 20, 0])
+        expect(complex.parse("rotate3d(1, 1, 1, 45deg)")).toEqual([1, 1, 1, 45])
+        expect(complex.parse("scale3d(2, 2, 2)")).toEqual([2, 2, 2])
+        expect(
+            complex.parse("perspective(500px) translate3d(10px, 10px, 0)")
+        ).toEqual([500, 10, 10, 0])
     })
 })
 

@@ -1,4 +1,15 @@
+import { complex } from "../../../value/types/complex"
 import { mixComplex } from "../complex"
+
+test("mixComplex interpolates matrix3d from its animatable none", () => {
+    // Reproduces the issue's animation chain: with no `initial`, the origin
+    // keyframe is the animatable "none" of the target. A correct parser keeps
+    // the matrix3d function name intact and only interpolates its 16 numbers.
+    const target = "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)"
+    expect(mixComplex(complex.getAnimatableNone(target), target)(0.5)).toBe(
+        "matrix3d(0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5)"
+    )
+})
 
 test("mixComplex", () => {
     expect(mixComplex("20px", "10px")(0.5)).toBe("15px")
