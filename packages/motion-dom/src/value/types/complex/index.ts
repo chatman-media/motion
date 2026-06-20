@@ -39,9 +39,15 @@ export interface ComplexValueInfo {
     types: Array<keyof ValueIndexes>
 }
 
-// this regex consists of the `singleCssVariableRegex|rgbHSLValueRegex|digitRegex`
+// this regex consists of the `cssIdentifierWithEmbeddedDigitRegex|singleCssVariableRegex|rgbHSLValueRegex|digitRegex`
+// The leading `\b[a-z]+(?:\d+[a-z]+)+` alternative matches CSS function/keyword names that
+// contain a digit *between* letters (e.g. `matrix3d`, `translate3d`), so that digit isn't
+// tokenised as a standalone number. It must come first to win at those positions. Requiring a
+// trailing letter run means a letter directly followed by a number (e.g. the SVG path command
+// `M150`, where `150` is a value) is not swallowed as an identifier. The strictly alternating
+// letter/digit groups keep the pattern free of super-linear backtracking.
 const complexRegex =
-    /var\s*\(\s*--(?:[\w-]+\s*|[\w-]+\s*,(?:\s*[^)(\s]|\s*\((?:[^)(]|\([^)(]*\))*\))+\s*)\)|#[\da-f]{3,8}|(?:rgb|hsl)a?\((?:-?[\d.]+%?[,\s]+){2}-?[\d.]+%?\s*(?:[,/]\s*)?(?:\b\d+(?:\.\d+)?|\.\d+)?%?\)|-?(?:\d+(?:\.\d+)?|\.\d+)/giu
+    /\b[a-z]+(?:\d+[a-z]+)+|var\s*\(\s*--(?:[\w-]+\s*|[\w-]+\s*,(?:\s*[^)(\s]|\s*\((?:[^)(]|\([^)(]*\))*\))+\s*)\)|#[\da-f]{3,8}|(?:rgb|hsl)a?\((?:-?[\d.]+%?[,\s]+){2}-?[\d.]+%?\s*(?:[,/]\s*)?(?:\b\d+(?:\.\d+)?|\.\d+)?%?\)|-?(?:\d+(?:\.\d+)?|\.\d+)/giu
 
 export function analyseComplexValue(
     value: AnyResolvedKeyframe
@@ -66,6 +72,11 @@ export function analyseComplexValue(
             indexes.var.push(i)
             types.push(VAR_TOKEN)
             values.push(parsedValue)
+        } else if (/^[a-z]/iu.test(parsedValue)) {
+            // CSS identifier with embedded digits (e.g. matrix3d, translate3d):
+            // the digit is part of the function/keyword name, not a value, so
+            // keep the match in the `split` template instead of tokenising it.
+            return parsedValue
         } else {
             indexes.number.push(i)
             types.push(NUMBER_TOKEN)
